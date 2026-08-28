@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Video Text Remover</title>
+
+<style>
+body{
+font-family:Arial;
+background:#f2f2f2;
+text-align:center;
+padding:40px
+}
+
+.container{
+background:white;
+padding:30px;
+border-radius:10px;
+display:inline-block
+}
+
+canvas{
+border:2px solid #333;
+margin-top:10px
+}
+
+button{
+padding:10px 20px;
+margin-top:10px;
+background:#007bff;
+color:white;
+border:none;
+border-radius:5px;
+cursor:pointer
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Upload Video</h2>
+
+<input type="file" id="videoFile"><br><br>
+
+<video id="video" width="500" style="display:none"></video>
+
+<p>Select area to erase:</p>
+
+<canvas id="canvas" width="500" height="300"></canvas><br>
+
+<button onclick="uploadVideo()">Process Video</button>
+
+<p id="status"></p>
+
+</div>
+
+<script>
+
+let canvas = document.getElementById("canvas")
+let ctx = canvas.getContext("2d")
+let video = document.getElementById("video")
+
+let startX,startY,endX,endY
+
+// load video preview
+document.getElementById("videoFile").addEventListener("change",function(e){
+
+const file = e.target.files[0]
+
+if(!file) return
+
+const url = URL.createObjectURL(file)
+
+video.src = url
+video.load()
+
+video.addEventListener("loadeddata", function () {
+
+video.currentTime = 1
+
+video.addEventListener("seeked", function () {
+
+ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+})
+
+})
+
+})
+
+// draw selection box
+canvas.addEventListener("mousedown",(e)=>{
+
+startX = e.offsetX
+startY = e.offsetY
+
+})
+
+canvas.addEventListener("mouseup",(e)=>{
+
+endX = e.offsetX
+endY = e.offsetY
+
+ctx.drawImage(video,0,0,canvas.width,canvas.height)
+
+ctx.strokeStyle="red"
+ctx.lineWidth=2
+
+ctx.strokeRect(startX,startY,endX-startX,endY-startY)
+
+})
+
+// upload and process
+async function uploadVideo(){
+
+const file = document.getElementById("videoFile").files[0]
+
+if(!file){
+alert("Please select a video")
+return
+}
+
+const scaleX = video.videoWidth / canvas.width
+const scaleY = video.videoHeight / canvas.height
+
+const realX = startX * scaleX
+const realY = startY * scaleY
+const realW = (endX-startX) * scaleX
+const realH = (endY-startY) * scaleY
+
+const formData = new FormData()
+
+formData.append("video",file)
+formData.append("x",realX)
+formData.append("y",realY)
+formData.append("w",realW)
+formData.append("h",realH)
+
+document.getElementById("status").innerText="Processing..."
+
+const res = await fetch("/upload",{
+method:"POST",
+body:formData
+})
+
+const data = await res.json()
+
+document.getElementById("status").innerHTML =
+`<a href="${data.file}" download>Download Processed Video</a>`
+
+}
+</script>
+
+</body>
+</html>
